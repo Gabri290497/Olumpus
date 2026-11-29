@@ -168,6 +168,8 @@
   .timer button{background:none;border:1px solid #66727C;color:#fff;padding:7px 11px;font:inherit;font-size:14px;cursor:pointer;border-radius:2px}
 
   .player{width:100%;aspect-ratio:16/9;background:#000;margin-top:10px;border-radius:10px;overflow:hidden}
+  /* le clip girate col telefono sono verticali: riquadro piu' alto e stretto */
+  .player.corto{aspect-ratio:3/4;max-width:300px;margin-left:auto;margin-right:auto}
   .player.vuoto{display:flex;align-items:center;justify-content:center;text-align:center;padding:14px;
     background:linear-gradient(135deg,#142640,#0C1727);border:1px solid var(--linea)}
   .player.vuoto p{margin:7px 0 11px;font-size:14px;color:#BCC7D2;line-height:1.35}
@@ -516,7 +518,7 @@ function generaScheda(p){
    4. STATO
    ============================================================ */
 const K = "olympvs:dati:v1";
-const VUOTO = () => ({profilo:null, scheda:null, carichi:{}, log:[], pesi:[], misure:[], foto:[], video:{}, videoTolti:{}, ytKey:"", ytDiretto:true, ultimoCheck:0, ultimaRevisione:0, exCustom:{},
+const VUOTO = () => ({profilo:null, scheda:null, carichi:{}, log:[], pesi:[], misure:[], foto:[], video:{}, videoTolti:{}, ytKey:"", ytDiretto:true, ultimoCheck:0, ultimaRevisione:0, exCustom:{}, note:{},
   promemoria:{attivo:false, giorni:[2,4,6], ora:"18:30"}, scaricoRimandato:0, scaricoFatto:[],
   /* l'allenamento di oggi: serie scritte a meta', spunte e ricambi solo-oggi.
      Se lo schermo si blocca a meta' seduta li ritrovi al riavvio. */
@@ -568,9 +570,19 @@ function consiglio(e){
       fmt(peso + inc) + " kg e riparti da " + e.rmin + "."};
   }
   const scarsa = l => l.sets.filter(s => s.r > 0).every(s => s.r < e.rmin);
-  if(st.length >= 2 && scarsa(u) && scarsa(st[st.length - 2]) && peso > 0)
-    return {tipo:"giu", txt:"Due sessioni di fila sotto " + e.rmin + unita + ". Scendi a circa " +
+  if(st.length >= 2 && scarsa(u) && scarsa(st[st.length - 2])){
+    /* il consiglio deve parlare la lingua dell'esercizio: i minuti di un cardio
+       non si abbassano in chili, e una tenuta a corpo libero nemmeno */
+    const testa = "Due sessioni di fila sotto " + e.rmin + unita + ". ";
+    if(car) return {tipo:"giu", txt:testa + (peso > 1
+      ? "Scendi al livello " + fmt(Math.max(1, peso - (inc || 1))) + " e ricostruisci da lì."
+      : "Tieni il livello più basso e allunga un po' alla volta.")};
+    if(tempo) return {tipo:"giu", txt:testa + "Riparti da tenute più corte, circa " +
+      Math.max(10, Math.round(e.rmin * 0.7)) + " secondi, e allungale ogni volta."};
+    if(peso > 0) return {tipo:"giu", txt:testa + "Scendi a circa " +
       fmt(Math.round(peso * 0.9 * 2) / 2) + " kg e ricostruisci da lì."};
+    return {tipo:"giu", txt:testa + "Passa a una versione più facile dell'esercizio e ricostruisci da lì."};
+  }
   return {tipo:"resta", txt:car ? "Resta su questo livello e aggiungi un paio di minuti rispetto alla volta scorsa."
     : "Resta " + (peso > 0 ? "a " + fmt(peso) + " kg " : "") + "e aggiungi " +
       (tempo ? "qualche secondo" : "una ripetizione") + " rispetto alla volta scorsa."};
@@ -772,40 +784,51 @@ function htmlDischi(peso){
     '</div><div class="tiny">Dischi per lato, bilanciere da 20 kg</div>';
 }
 /* video tutorial italiani già impostati per gli esercizi principali */
+/* clip verticali e brevi: il riquadro cambia forma per non lasciare bande nere */
+const VIDEO_CORTI = ["-9HD0LZQusQ", "07Lm2B4pRwo", "124Novesr4E", "1Bzr9xywIZA", "7-80HiXX1K8",
+  "83s8z4ZQB60", "8NMnKwaOtB8", "8RIbHIROqDE", "AUXWhcKnr9Q", "BtpwoAk-fUc", "DFFvB9NUL-Q", "DVS3b36M2Ek",
+  "DdDyAdYZOMw", "DskS1VzOVos", "EN9OGER1Tgg", "Efvl1b-OMeU", "EqFPsofsvpc", "FXhKvFTen-o", "GVFbCyIopMA",
+  "GWMeedocIzc", "In8_4SgYhoI", "MSiTTUiNR1g", "OHsL7o1wv28", "Otsrtdyw2fQ", "PQgiqKXmJLQ", "Piv2kABnyng",
+  "QbSNL8x308c", "QmnX8Gbtgg8", "SSQ05LuRMlA", "SYiqIbxZQS4", "ShPdy4oslNc", "Uj9gFgDiPV8", "UpYhiiZzWqw",
+  "Wo1fCvmpl60", "Z54hRyAt_SE", "ZOgAqTdcMtQ", "_7crS8CZHrA", "a5JEIxBtjEc", "aDBAHDRtTSI", "aDKHyd5IszU",
+  "aJIZ1uEIrlI", "azpEveNuwJ8", "bbQ8OppiAJ4", "brFtVGFG3ko", "dQobXv_vkXs", "djAyh4MKL9Y", "f1-6c1HmsnY",
+  "fsFruh7c8Jw", "gaXWshT3uvA", "hHHqvkhvrfA", "kEmhiaRwp5s", "kXoRIkADyU8", "nnFDeXAIDEU", "nqZSGbkU-tI",
+  "o9unT5mu12Q", "q1rg-DfDbTQ", "s1QaADthifQ", "sEiVcIZjCgY", "sg1IgtZHDF4", "sobyv-2tViM", "t-1HbLXifhs",
+  "u1-N1C55IRc", "wGtBZEDPqI4", "wN7N7gGpuBI", "wdqDvoF16O8", "zR8OZ0HS0j4", "zgKLI-4VCOI"];
 const VIDEO_DEF = {
   /* petto */
-  panca:"X20sHGRa56Y", pancaincl:"IPQvAFmgTAc", pancadecl:"6j3nZEIAV9Y", spintepiane:"g6Z73nupxQY",
-  chestpress:"6mWAqa41eKI", croci:"J02PvLa_9Ks", crocipanca:"pVbCi77uzXI", pecdeck:"hZ0CGRaKwbQ",
-  piegamenti:"LvQwAFb_jOs", piegdiamante:"56C3stBdkH0", dip:"vHuRgKitNRs",
+  panca:"brFtVGFG3ko", pancaincl:"a5JEIxBtjEc", pancadecl:"6j3nZEIAV9Y", spintepiane:"u1-N1C55IRc",
+  chestpress:"aJIZ1uEIrlI", croci:"zR8OZ0HS0j4", crocipanca:"q1rg-DfDbTQ", pecdeck:"hZ0CGRaKwbQ",
+  piegamenti:"ShPdy4oslNc", piegdiamante:"Piv2kABnyng", dip:"sobyv-2tViM",
   /* schiena */
-  stacco:"xPs2VFWDWTI", rumeno:"_P3WyVBuSwA", rumenoman:"6LnuzmUxANI", goodmorning:"yS6OOILXZsE",
-  rematore:"k6oA18pYHBU", remmanubrio:"wTeZWsf2i8o", tbar:"AdwZHQ1mXYI", remmacchina:"79uXUMgmZmk",
-  remorizz:"4mgx5wCw49M", lat:"P8QKoy5sjv8", lativersa:"fAgwBcD5U44", trazioni:"oN7zZJd4KnI",
-  pulley:"9ibSoJ9q0Y8", pullover:"7s8Cy8VSZXA", pulldowncorda:"2AhFDt4AU64", facepull:"5GKhYz6Tubc",
+  stacco:"SYiqIbxZQS4", rumeno:"FXhKvFTen-o", rumenoman:"Z54hRyAt_SE", goodmorning:"wGtBZEDPqI4",
+  rematore:"EqFPsofsvpc", remmanubrio:"124Novesr4E", tbar:"SSQ05LuRMlA", remmacchina:"8RIbHIROqDE",
+  remorizz:"djAyh4MKL9Y", lat:"Efvl1b-OMeU", lativersa:"fAgwBcD5U44", trazioni:"oN7zZJd4KnI",
+  pulley:"sg1IgtZHDF4", pullover:"QmnX8Gbtgg8", pulldowncorda:"EN9OGER1Tgg", facepull:"t-1HbLXifhs",
   iperest:"XjG0QCSHxbU", shrug:"5oKO5tpOZaw",
   /* gambe */
-  squat:"ZyqXdLQ3arY", squatfrontale:"OiQCRHKpL2A", squatgoblet:"zNfAW0V2kqc", hacksquat:"PH9uLhNr-s4",
-  pressa:"wDVleuqvQKo", affondi:"nrgJBa3Gq3s", affondicamm:"5IzLQWqiggg", bulgaro:"QfUOjm2LmJk",
-  stepup:"AsppUFDOQbI", legext:"gfrotHBLZjQ", legcurl:"4CmkEjF9aAk", nordic:"dlCTeWHu9EM",
-  sissy:"wNZhWUpKDLc", hipthrust:"K2Q6hRKYpMI", ponteglutei:"EJBpPCQQPhs", kickback:"A0ASB18doO0",
-  abduttori:"26vqp_WjG54", adduttori:"bzMYlffkkiE", polpacci:"zfDcdL06LxI", polpaccised:"X89GTTY84tY",
+  squat:"ZyqXdLQ3arY", squatfrontale:"QbSNL8x308c", squatgoblet:"7-80HiXX1K8", hacksquat:"BtpwoAk-fUc",
+  pressa:"dQobXv_vkXs", affondi:"-9HD0LZQusQ", affondicamm:"MSiTTUiNR1g", bulgaro:"ZOgAqTdcMtQ",
+  stepup:"Uj9gFgDiPV8", legext:"In8_4SgYhoI", legcurl:"fsFruh7c8Jw", nordic:"aDKHyd5IszU",
+  sissy:"Otsrtdyw2fQ", hipthrust:"bbQ8OppiAJ4", ponteglutei:"s1QaADthifQ", kickback:"aDBAHDRtTSI",
+  abduttori:"DFFvB9NUL-Q", adduttori:"zgKLI-4VCOI", polpacci:"zfDcdL06LxI", polpaccised:"f1-6c1HmsnY",
   /* spalle */
-  military:"yalBWM_YjSQ", spallemanubri:"KRq3lo5DtUc", spallemacchina:"wZRrHqiC2LM", arnold:"fYjKJ0sxiQ0",
-  alzate:"6sT8LVeGVoc", alzatefront:"dP193xphbkE", alzateposteriori:"oIdOSCJa6ek", pecdeckinv:"e4dJ1QoxUtI",
-  tirmento:"3N5OlM6JvOA",
+  military:"yalBWM_YjSQ", spallemanubri:"o9unT5mu12Q", spallemacchina:"nqZSGbkU-tI", arnold:"DskS1VzOVos",
+  alzate:"sEiVcIZjCgY", alzatefront:"dP193xphbkE", alzateposteriori:"PQgiqKXmJLQ", pecdeckinv:"kEmhiaRwp5s",
+  tirmento:"AUXWhcKnr9Q",
   /* braccia */
-  curlbil:"mhrv92jvtc4", curlman:"QMMsalrCHv0", hammer:"4dIvPmsqNvI", scott:"_DDyGliSCQo",
-  curlcavo:"5YacnM2yMEI", concentrato:"Lp5mDsTl7hc", curlpolsi:"QWj4R5Tf5RE",
-  pushdown:"uJAuEE_RCL0", french:"o5aw4AGO4Jk", kickbacktri:"WQgiQBau5_A", pancastretta:"xrA8hH5y6No",
-  dippanca:"w0IGXuYFbZo",
+  curlbil:"mhrv92jvtc4", curlman:"wdqDvoF16O8", hammer:"gaXWshT3uvA", scott:"kXoRIkADyU8",
+  curlcavo:"wN7N7gGpuBI", concentrato:"Wo1fCvmpl60", curlpolsi:"83s8z4ZQB60",
+  pushdown:"8NMnKwaOtB8", french:"1Bzr9xywIZA", kickbacktri:"GVFbCyIopMA", pancastretta:"nnFDeXAIDEU",
+  dippanca:"hHHqvkhvrfA",
   /* core */
-  plank:"Is-7PPaBcsM", planklat:"9U5Ce6ivAIo", hollow:"TJ_1SMaLaCs", crunch:"Iep9ffXKQHw",
-  crunchinv:"NcjNbLiTUlE", situp:"zbXlkaojcJw", legraise:"XHnfSXL6adg", russian:"WuAGhVJpI8c",
-  mountain:"B8luLadmxtY", abwheel:"TlUAmG1sdFs", birddog:"kc_8xRAQAU8",
+  plank:"Is-7PPaBcsM", planklat:"9U5Ce6ivAIo", hollow:"_7crS8CZHrA", crunch:"Iep9ffXKQHw",
+  crunchinv:"OHsL7o1wv28", situp:"zbXlkaojcJw", legraise:"07Lm2B4pRwo", russian:"GWMeedocIzc",
+  mountain:"DdDyAdYZOMw", abwheel:"TlUAmG1sdFs", birddog:"UpYhiiZzWqw",
   /* cardio */
   tapis:"oaQidS9Zf4U", camminata:"0KOGNWc4_aQ", corsa:"FytJTyw8hN0", interval:"gSEf7_x00g0",
   cyclette:"X-PQODWkI8E", ellittica:"pbKkfcAANFs", vogatore:"cbHHV_wYHJU", scalatore:"yThQvTI_J0s",
-  corda:"cdNDboiq61U", burpee:"wB2YtIuaLi4"
+  corda:"DVS3b36M2Ek", burpee:"azpEveNuwJ8"
 };
 
 const cercaVideo = id => "https://www.youtube.com/results?search_query=" + encodeURIComponent(EX[id].n + " tecnica corretta");
@@ -1694,9 +1717,15 @@ function sagoma(exId){
   if(!m) return "";
   const acceso = "#E8502A", tiepido = "#F09050", spento = "#C9CBC2", neutro = "#D8DAD2", linea = "#AFB3A8";
   const c = id => m.p.indexOf(id) >= 0 ? acceso : m.s.indexOf(id) >= 0 ? tiepido : spento;
-  const q = (id, d) => '<path d="' + d + '" fill="' + c(id) + '" stroke="' + linea + '" stroke-width=".7"/>';
-  const n = d => '<path d="' + d + '" fill="' + neutro + '" stroke="' + linea + '" stroke-width=".7"/>';
+  /* i pezzi vengono disegnati due volte: sotto, ingrossati e tutti dello stesso
+     grigio, formano un corpo unico; sopra, ognuno col suo colore */
+  let raccolta = [];
+  const q = (id, d) => { raccolta.push(d); return '<path d="' + d + '" fill="' + c(id) + '" stroke="' + linea + '" stroke-width=".7"/>'; };
+  const n = d => { raccolta.push(d); return '<path d="' + d + '" fill="' + neutro + '" stroke="' + linea + '" stroke-width=".7"/>'; };
+  const corpo = dd => '<g fill="' + neutro + '" stroke="' + neutro + '" stroke-width="4.6" stroke-linejoin="round">' +
+    dd.map(d => '<path d="' + d + '"/>').join("") + "</g>";
 
+  raccolta = [];
   const frontMeta =
     q("trapezio", "M45 25 L33 29.5 L34 33.5 L45 31.5 Z") +
     q("deltoidi", "M32.5 30 Q23 32 22 42 Q28 46.5 33.5 42 Z") +
@@ -1710,6 +1739,7 @@ function sagoma(exId){
     q("adduttori", "M43.4 90 L45 90 L45 113 L42.6 112 Q42.4 100 43.4 90 Z") +
     n("M34.5 122 Q41.5 122 41.5 130 L40.6 145 Q36 148 34.6 142 Z") +
     n("M34 146 Q41 146 41.5 151 L33.5 151 Z");
+  const baseFront = raccolta; raccolta = [];
   const backMeta =
     q("trapezio", "M45 25 L32.5 30 L34.5 45 L45 41 Z") +
     q("deltoidiPost", "M31.5 31 Q23 33 22 43 Q28 47.5 33.5 43 Z") +
@@ -1722,14 +1752,16 @@ function sagoma(exId){
     q("femorali", "M33 103 Q43.5 101 44 109 L42.5 124 Q36 128 33.2 121 Z") +
     q("polpacci", "M34.5 126.5 Q41.5 126.5 41.8 134 L40.6 145 Q36 148 34.6 142 Z") +
     n("M34 146 Q41 146 41.5 151 L33.5 151 Z");
+  const baseBack = raccolta; raccolta = [];
   const testa = n("M45 4.5 Q54.5 4.5 54.5 14 Q54.5 22.5 45 22.5 Q35.5 22.5 35.5 14 Q35.5 4.5 45 4.5 Z") +
     n("M41 21 L49 21 L49 28 L41 28 Z");
-  const fig = (meta, dx) => '<g transform="translate(' + dx + ',0)">' + testa + meta +
-    '<g transform="translate(90,0) scale(-1,1)">' + meta + "</g></g>";
+  const fig = (meta, dx, base) => '<g transform="translate(' + dx + ',0)">' +
+    corpo(base) + '<g transform="translate(90,0) scale(-1,1)">' + corpo(base) + "</g>" +
+    testa + meta + '<g transform="translate(90,0) scale(-1,1)">' + meta + "</g></g>";
 
   return '<svg viewBox="0 0 200 168" width="100%" style="max-width:290px;display:block;margin:0 auto" ' +
     'role="img" aria-label="Muscoli coinvolti: ' + m.p.map(x => NOMI_MUSC[x]).join(", ") + '">' +
-    fig(frontMeta, 0) + fig(backMeta, 105) +
+    fig(frontMeta, 0, baseFront) + fig(backMeta, 105, baseBack) +
     '<text x="45" y="164" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#59646E">Fronte</text>' +
     '<text x="150" y="164" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9" fill="#59646E">Retro</text>' +
     "</svg>";
@@ -1740,12 +1772,24 @@ function elencoMuscoli(exId){
   if(!m) return "";
   const pill = (t, col, bg) => '<span style="display:inline-block;font-size:12px;padding:3px 9px;margin:3px 4px 0 0;' +
     "background:" + bg + ";color:" + col + ';border-radius:11px">' + t + "</span>";
-  return '<div style="margin-top:8px;text-align:center">' +
+  return sagoma(exId) + '<div style="margin-top:8px;text-align:center">' +
     m.p.map(x => pill(NOMI_MUSC[x], "#fff", "#E8502A")).join("") +
     m.s.map(x => pill(NOMI_MUSC[x], "#8A3A12", "#FBE6D2")).join("") + "</div>" +
     '<div class="tiny" style="text-align:center;margin-top:4px;color:#5A6068">In pieno i muscoli principali, in chiaro quelli che danno una mano</div>';
 }
 
+
+/* nota libera per esercizio: resta salvata, si modifica e si cancella */
+function riquadroNota(exId){
+  const t = (S.note || {})[exId] || "";
+  return '<div style="margin-top:16px"><label for="nota-' + exId + '" style="display:flex;align-items:baseline;gap:8px">' +
+    "<span>Le tue note</span>" +
+    (t ? '<button class="btn link" style="font-size:12px;padding:0" data-notavia="' + exId + '">Cancella</button>' : "") +
+    "</label>" +
+    '<textarea id="nota-' + exId + '" data-nota="' + exId + '" rows="2" ' +
+    'placeholder="Per esempio: seggiolino al 4, presa larga, spalla destra tira" ' +
+    'style="width:100%;resize:vertical;min-height:52px">' + esc(t) + "</textarea></div>";
+}
 
 function pannelloVideo(exId){
   const v = S.video[exId], ex = EX[exId] || {};
@@ -1763,7 +1807,8 @@ function pannelloVideo(exId){
       '" target="_blank" rel="noopener">Guardalo su YouTube</a></div></div>';
   } else if(v && v.tipo === "yt"){
     /* il video si guarda qui dentro, senza uscire dall'app */
-    h += '<div class="player"><iframe src="https://www.youtube-nocookie.com/embed/' + v.id +
+    h += '<div class="player' + (VIDEO_CORTI.indexOf(v.id) >= 0 ? " corto" : "") +
+      '"><iframe src="https://www.youtube-nocookie.com/embed/' + v.id +
       '?rel=0&modestbranding=1&playsinline=1" title="Tutorial ' + esc(ex.n || "") +
       '" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"' +
       ' allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>' +
@@ -2517,12 +2562,16 @@ function vistaGiorno(gi){
     }
     if(c && c.tipo === "su" && !scarico){
       h += '<div class="flag su"><div class="dot" style="background:var(--alloro)"></div><div>' + esc(c.txt) +
-        (c.inc ? '<div style="margin-top:9px"><button class="btn small" data-su="' + k + '">Sali a ' + fmt(peso + c.inc) + " kg</button></div>" : "") + "</div></div>";
+        (c.inc ? '<div style="margin-top:9px"><button class="btn small" data-su="' + k + '">' +
+          (ex.cardio ? "Passa al livello " + fmt(peso + c.inc) : "Sali a " + fmt(peso + c.inc) + " kg") + "</button></div>" : "") + "</div></div>";
     } else if(c && c.tipo === "giu"){
       h += '<div class="flag giu"><div class="dot" style="background:var(--oro)"></div><div>' + esc(c.txt) + "</div></div>";
     } else if(c){
       h += '<div class="tiny" style="margin-top:6px">' + esc(c.txt) + "</div>";
     }
+    const nota = (S.note || {})[e.id];
+    if(nota) h += '<div class="tiny" style="margin-top:7px;padding:7px 9px;border-left:2px solid var(--oro);' +
+      'background:rgba(201,164,76,.09);border-radius:0 7px 7px 0;white-space:pre-wrap">' + esc(nota) + "</div>";
     h += '</div></div><div class="piede"><div class="exBtns">' +
       '<button class="btn ghost small largo" data-apri="' + k + '">' + (aperto ? "Chiudi" : "Registra le serie") + "</button>" +
       '<button class="btn ghost small" data-video="' + k + '">' + (S.videoAperto === k ? "Chiudi" : "Come si fa") + "</button>" +
@@ -2566,7 +2615,8 @@ function vistaGiorno(gi){
       }
       h += '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
         '<button class="btn small" data-salvaex="' + k + '">Salva l\'esercizio</button>' +
-        '<button class="btn ghost small" data-recupero="' + e.rest + '">Recupero ' + durata(e.rest) + "</button></div>" + tecnica + "</div>";
+        '<button class="btn ghost small" data-recupero="' + e.rest + '">Recupero ' + durata(e.rest) + "</button></div>" +
+        riquadroNota(e.id) + tecnica + "</div>";
     }
     h += "</div></div>";
   });
@@ -3005,6 +3055,10 @@ document.addEventListener("click", async function(ev){
     S.msg = "Scheda aggiornata con " + ex.n + ".";
     await salva(); render(); return;
   }
+  if(d.notavia){
+    S.note = S.note || {}; delete S.note[d.notavia];
+    S.scroll = window.scrollY; await salva(); render(); return;
+  }
   if(d.su){ const [gi, ei] = d.su.split(":").map(Number); aumenta(gi, ei); return; }
   if(d.salvaex){
     const [gi, ei] = d.salvaex.split(":").map(Number), e = exCorrente(gi, ei);
@@ -3098,6 +3152,13 @@ document.addEventListener("input", async function(ev){
     }
     segnaRiga(el, k, idx);
     segnaGiornata(); salvaFraPoco();
+    return;
+  }
+  if(el.dataset.nota !== undefined){
+    S.note = S.note || {};
+    const t = el.value;
+    if(t.trim()) S.note[el.dataset.nota] = t; else delete S.note[el.dataset.nota];
+    salvaFraPoco();
     return;
   }
   if(el.id === "scatta" && el.files && el.files[0]){
